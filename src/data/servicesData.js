@@ -3,7 +3,7 @@ export const servicesData = [
     num: '01',
     name: 'Web App Development',
     desc: 'Modern, full-stack web applications using React, Next.js, Vite, Tailwind CSS, and Supabase. Fast, clean, and production-ready.',
-    tags: 'React · Node.js · Supabase · Tailwind CSS · Vite · Exprees.js'
+    tags: 'React · Node.js · Supabase · Tailwind CSS · Vite · Express.js'
   },
     {
     num: '02',

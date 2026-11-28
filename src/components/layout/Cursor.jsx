@@ -1,50 +1,60 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useState } from 'react'
+import { motion, useMotionValue, useSpring } from 'motion/react'
 
+/** Dot + trailing ring. Ring grows on links/buttons and shows a label for [data-cursor="text"]. */
 const Cursor = () => {
-  const cursorRef = useRef(null)
-  const cursor2Ref = useRef(null)
+  const [enabled] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  )
+  const [state, setState] = useState({ hover: false, label: '' })
+  const x = useMotionValue(-100)
+  const y = useMotionValue(-100)
+  const rx = useSpring(x, { stiffness: 180, damping: 22, mass: 0.5 })
+  const ry = useSpring(y, { stiffness: 180, damping: 22, mass: 0.5 })
 
   useEffect(() => {
-    const cursor = cursorRef.current
-    const cursor2 = cursor2Ref.current
-    if (!cursor || !cursor2) return
+    if (!enabled) return undefined
 
-    let mouseX = 0, mouseY = 0
-    let cursorX = 0, cursorY = 0
-
-    const onMouseMove = (e) => {
-      mouseX = e.clientX
-      mouseY = e.clientY
-      cursor.style.left = mouseX + 'px'
-      cursor.style.top = mouseY + 'px'
+    const move = (e) => {
+      x.set(e.clientX)
+      y.set(e.clientY)
     }
-
-    const animate = () => {
-      cursorX += (mouseX - cursorX) * 0.11
-      cursorY += (mouseY - cursorY) * 0.11
-      cursor2.style.left = cursorX + 'px'
-      cursor2.style.top = cursorY + 'px'
-      requestAnimationFrame(animate)
+    const over = (e) => {
+      const el = e.target.closest?.('a, button, [data-cursor]')
+      if (!el) return setState({ hover: false, label: '' })
+      setState({ hover: true, label: el.getAttribute('data-cursor-label') || '' })
     }
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseover', over)
+    return () => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseover', over)
+    }
+  }, [enabled, x, y])
 
-    window.addEventListener('mousemove', onMouseMove)
-    animate()
-
-    return () => window.removeEventListener('mousemove', onMouseMove)
-  }, [])
+  if (!enabled) return null
 
   return (
     <>
-      <div
-        ref={cursorRef}
-        className="fixed w-[10px] h-[10px] bg-gold rounded-full pointer-events-none z-[9999] transition-[width,height] duration-150 mix-blend-difference"
-        style={{ transform: 'translate(-50%, -50%)' }}
+      <motion.div
+        className="fixed top-0 left-0 w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full bg-gold pointer-events-none z-[9999] mix-blend-difference"
+        style={{ x, y }}
+        animate={{ scale: state.hover ? 0 : 1 }}
+        transition={{ duration: 0.2 }}
       />
-      <div
-        ref={cursor2Ref}
-        className="fixed w-8 h-8 border border-gold/40 rounded-full pointer-events-none z-[9998]"
-        style={{ transform: 'translate(-50%, -50%)' }}
-      />
+      <motion.div
+        className="fixed top-0 left-0 rounded-full pointer-events-none z-[9998] flex items-center justify-center border border-gold/60"
+        style={{ x: rx, y: ry, width: 40, height: 40, marginLeft: -20, marginTop: -20 }}
+        animate={{
+          scale: state.label ? 2.4 : state.hover ? 1.7 : 1,
+          backgroundColor: state.hover ? 'rgba(240,180,41,0.12)' : 'rgba(240,180,41,0)',
+        }}
+        transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+      >
+        {state.label && (
+          <span className="font-mono text-[5px] tracking-[0.15em] uppercase text-gold whitespace-nowrap">{state.label}</span>
+        )}
+      </motion.div>
     </>
   )
 }

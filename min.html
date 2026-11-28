@@ -1,0 +1,23 @@
+<!doctype html><html><body style="margin:0;background:#222">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.webgpu.js","three/webgpu":"/node_modules/three/build/three.webgpu.js","three/tsl":"/node_modules/three/build/three.tsl.js"}}</script>
+<script type="module">
+import * as THREE from 'three/webgpu'
+const q = new URLSearchParams(location.search)
+const opts = { antialias: q.get('aa')==='1', alpha:true }
+if (q.get('canvas')) { opts.canvas = document.createElement('canvas'); document.body.appendChild(opts.canvas) }
+const r = new THREE.WebGPURenderer(opts)
+if (q.get('pr')) r.setPixelRatio(1.5)
+r.setSize(400,250); if(!opts.canvas) document.body.appendChild(r.domElement)
+if (q.get('clear')) r.setClearColor(0x000000,0)
+await r.init()
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(50,400/250,.1,100); cam.position.z=3
+scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicNodeMaterial({color:'#f0b429'})))
+await new Promise(res=>setTimeout(res, 1500))
+const rt = new THREE.RenderTarget(400,250,{type:THREE.UnsignedByteType})
+r.setRenderTarget(rt); r.render(scene,cam); r.setRenderTarget(null)
+try {
+const buf = await r.readRenderTargetPixelsAsync(rt,0,0,400,250)
+let nz=0; for(let i=0;i<buf.length;i+=4){ if(buf[i]+buf[i+1]+buf[i+2]>0) nz++ }
+window.__result = { nonBlack: nz }
+} catch(e) { window.__result = { error: String(e).slice(0,120) } }
+</script></body></html>

@@ -1,156 +1,230 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { motion, AnimatePresence, useMotionValue, useSpring, useScroll, useTransform } from 'motion/react'
 import StatsStrip from '../common/StatsStrip'
 import Button from '../ui/Button'
+import Magnetic from '../motion/Magnetic'
+import { EASE } from '../motion/ease'
 
-const Hero = () => {
+const roles = ['Web App Systems', 'Clean UIs', 'Government Platforms', 'Mobile Apps']
+
+// The hero is always "space": pin the dark palette here so the planet glows in light mode too.
+const DARK = {
+  '--color-bg': '#080809',
+  '--color-bg2': '#0e0e10',
+  '--color-bg3': '#141416',
+  '--color-gold': '#f0b429',
+  '--color-gold2': '#ffd166',
+  '--color-white': '#edecf0',
+  '--color-grey': '#8a8aa0',
+  '--color-grey2': '#3a3a4a',
+  '--spot': 'rgba(240,180,41,0.16)',
+  '--grid-line': 'rgba(255,255,255,0.045)',
+  background: '#05061a',
+}
+
+const letterVariants = {
+  hidden: { y: '115%', rotate: 8 },
+  show: { y: 0, rotate: 0, transition: { duration: 1, ease: EASE } },
+}
+const lineVariants = { hidden: {}, show: { transition: { staggerChildren: 0.055 } } }
+
+const Line = ({ text, className = '' }) => (
+  <motion.span variants={lineVariants} className="block overflow-hidden pb-[0.08em]" aria-label={text}>
+    {text.split('').map((ch, i) => (
+      <motion.span key={i} variants={letterVariants} className={`inline-block ${className}`} aria-hidden>
+        {ch}
+      </motion.span>
+    ))}
+  </motion.span>
+)
+
+const Hero = ({ ready = true }) => {
   const heroRef = useRef(null)
-  const titleRef = useRef(null)
+  const stageRef = useRef(null)
+  const canvasRef = useRef(null)
+  const [roleIdx, setRoleIdx] = useState(0)
+  const [webglOk, setWebglOk] = useState(true)
+
+  // Mouse-follow glow
+  const mx = useMotionValue(0)
+  const my = useMotionValue(0)
+  const gx = useSpring(mx, { stiffness: 50, damping: 18 })
+  const gy = useSpring(my, { stiffness: 50, damping: 18 })
+
+  // Scroll: text drifts + fades, the planet drifts slower and scales down (depth)
+  const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] })
+  const contentY = useTransform(scrollYProgress, [0, 1], [0, 160])
+  const contentOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0])
+  const planetY = useTransform(scrollYProgress, [0, 1], [0, 90])
+  const planetScale = useTransform(scrollYProgress, [0, 1], [1, 0.85])
+  const gridY = useTransform(scrollYProgress, [0, 1], [0, 80])
 
   useEffect(() => {
-    const handleMouseMove = (e) => {
-      if (!heroRef.current || !titleRef.current) return
-      
-      const { clientX, clientY } = e
-      const { width, height, left, top } = heroRef.current.getBoundingClientRect()
-      
-      const x = (clientX - left) / width - 0.5
-      const y = (clientY - top) / height - 0.5
-      
-      // 3D tilt effect for the title
-      titleRef.current.style.transform = `
-        perspective(1000px) 
-        rotateX(${y * 3}deg) 
-        rotateY(${x * 3}deg)
-        translateZ(10px)
-      `
-    }
-    
-    window.addEventListener('mousemove', handleMouseMove)
-    return () => window.removeEventListener('mousemove', handleMouseMove)
+    const t = setInterval(() => setRoleIdx((i) => (i + 1) % roles.length), 2600)
+    return () => clearInterval(t)
   }, [])
 
+  // three.js particle Earth (lazy-loaded; same scene as the Contact section)
+  useEffect(() => {
+    let dispose = () => {}
+    let cancelled = false
+    const timer = setTimeout(() => {
+      import('../../three/earthScene')
+        .then(({ createEarthScene }) =>
+          createEarthScene({ canvas: canvasRef.current, section: heroRef.current, stage: stageRef.current })
+        )
+        .then((d) => {
+          if (cancelled) d?.()
+          else dispose = d
+        })
+        .catch((err) => {
+          console.warn('3D hero scene failed:', err)
+          if (!cancelled) setWebglOk(false)
+        })
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+      dispose()
+    }
+  }, [])
+
+  const onMove = (e) => {
+    const r = heroRef.current.getBoundingClientRect()
+    mx.set(e.clientX - r.left)
+    my.set(e.clientY - r.top)
+  }
+
+  const up = (delay) => ({
+    initial: { opacity: 0, y: 30 },
+    animate: ready ? { opacity: 1, y: 0 } : {},
+    transition: { duration: 0.9, delay, ease: EASE },
+  })
+
   return (
-    <section ref={heroRef} id="hero" className="min-h-screen flex items-center px-4 sm:px-6 md:px-12 relative border-b border-gray-200 dark:border-white/10 overflow-hidden transition-colors duration-300">
-      {/* Dynamic Background - Light/Dark Mode */}
-      <div className="absolute inset-0 bg-gradient-to-br from-gray-50 via-white to-gray-100 dark:from-black dark:via-gray-900 dark:to-black transition-colors duration-300"></div>
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-gold/10 via-transparent to-transparent dark:from-gold/5"></div>
-      
-      {/* Floating Particles for 3D Depth - Adjusted for light mode */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-20 left-10 w-72 h-72 bg-gold/10 dark:bg-gold/5 rounded-full blur-3xl animate-pulse"></div>
-        <div className="absolute bottom-20 right-10 w-96 h-96 bg-gold2/10 dark:bg-gold2/5 rounded-full blur-3xl animate-pulse delay-1000"></div>
-        <div className="absolute top-1/2 left-1/2 w-64 h-64 bg-amber-200/20 dark:bg-amber-500/5 rounded-full blur-3xl animate-pulse delay-700"></div>
-      </div>
+    <section
+      ref={heroRef}
+      id="hero"
+      onMouseMove={onMove}
+      style={DARK}
+      className="min-h-screen flex items-center px-4 sm:px-6 md:px-12 relative border-b border-white/10 overflow-hidden text-white"
+    >
+      {/* Background layers */}
+      <motion.div style={{ y: gridY }} className="absolute inset-0 bg-grid pointer-events-none" />
+      <div
+        aria-hidden
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 45% 60% at 78% 50%, rgba(80,70,200,0.28), transparent 70%), radial-gradient(ellipse 35% 35% at 10% 90%, rgba(240,180,41,0.08), transparent 70%)',
+        }}
+      />
+      <motion.div
+        aria-hidden
+        style={{ x: gx, y: gy }}
+        className="absolute top-0 left-0 w-[420px] h-[420px] -ml-[210px] -mt-[210px] rounded-full bg-gold/10 blur-[100px] pointer-events-none"
+      />
 
-      <div className="max-w-7xl mx-auto w-full py-12 sm:py-16 md:py-20 relative z-10">
-        {/* Tagline - 3D Text Effect with Light Mode Support */}
-        <div className="flex items-center gap-2 sm:gap-3 mb-4 sm:mb-6 transform-gpu">
-          <div className="w-6 sm:w-8 h-px bg-gradient-to-r from-gold to-gold2 shadow-lg shadow-gold/20 dark:shadow-gold/50"></div>
-          <span className="font-mono text-[10px] sm:text-xs tracking-wider uppercase relative">
-            <span className="relative z-10 text-gold-dark dark:text-gold font-semibold">
-              FULL-STACK DEVELOPER
-            </span>
-            <span className="absolute inset-0 text-gold/20 dark:text-gold/30 blur-sm -z-10 translate-y-[1px]">
-              FULL-STACK DEVELOPER
-            </span>
-          </span>
-        </div>
+      {/* 3D Earth: canvas covers the hero, the planet is fitted into the stage box */}
+      {webglOk && (
+        <motion.div
+          className="absolute inset-0 pointer-events-none"
+          style={{ y: planetY, scale: planetScale }}
+          initial={{ opacity: 0 }}
+          animate={ready ? { opacity: 1 } : {}}
+          transition={{ duration: 1.6, delay: 0.4 }}
+        >
+          <canvas ref={canvasRef} className="w-full h-full opacity-45 lg:opacity-100" aria-hidden />
+        </motion.div>
+      )}
+      <div
+        ref={stageRef}
+        aria-hidden
+        className="absolute pointer-events-none top-[12%] left-1/2 -translate-x-1/2 w-[92vw] max-w-[540px] aspect-square lg:left-auto lg:translate-x-0 lg:right-[1%] lg:top-1/2 lg:-translate-y-1/2 lg:w-[50%] lg:max-w-none lg:max-h-[92vh]"
+      />
 
-        {/* Main Title - 3D Extruded Effect with Light Mode */}
-        <h1 ref={titleRef} className="font-display leading-[0.85] tracking-tighter mb-4 sm:mb-6 relative transition-transform duration-200" style={{ transformStyle: 'preserve-3d' }}>
-          {/* 3D Shadow Layers for JOAQUIN */}
-          <div className="relative inline-block">
-            <span className="text-[clamp(48px,12vw,180px)] block font-black relative">
-              {/* Multiple shadow layers for depth - Light mode optimized */}
-              <span className="absolute inset-0 text-gray-300 dark:text-gold/20 -translate-y-[2px] translate-x-[2px] blur-[1px]">JOAQUIN</span>
-              <span className="absolute inset-0 text-gray-400/50 dark:text-gold/10 -translate-y-[4px] translate-x-[4px] blur-[2px]">JOAQUIN</span>
-              <span className="absolute inset-0 text-gray-400/30 dark:text-white/5 -translate-y-[6px] translate-x-[6px] blur-[3px]">JOAQUIN</span>
-              
-              {/* Main Text - Light/Dark mode aware */}
-              <span className="relative z-10 bg-gradient-to-r from-gray-900 via-gray-700 to-gray-900 dark:from-white dark:via-gray-200 dark:to-white bg-clip-text text-transparent">
-                JOAQUIN
-              </span>
+      <motion.div style={{ y: contentY, opacity: contentOpacity }} className="max-w-7xl mx-auto w-full pt-28 pb-12 sm:pb-16 relative z-10">
+        <div className="lg:max-w-[56%]">
+          {/* Tagline */}
+          <motion.div {...up(0.1)} className="flex items-center gap-3 mb-5">
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={ready ? { scaleX: 1 } : {}}
+              transition={{ duration: 0.8, delay: 0.2, ease: EASE }}
+              className="w-8 h-px bg-gold origin-left"
+            />
+            <span className="font-mono text-[10px] sm:text-xs tracking-[0.2em] uppercase text-gold font-semibold">
+              Full-Stack Developer
             </span>
-          </div>
-          
-          {/* 3D Extruded Effect for CUENCA */}
-          <div className="relative inline-block mt-[-0.1em]">
-            <span className="text-[clamp(40px,10vw,160px)] block font-black relative transform-gpu" style={{ transformStyle: 'preserve-3d' }}>
-              {/* 3D Extrusion Layers - Light mode optimized */}
-              <span className="absolute inset-0 text-gold/40 dark:text-gold/30 -translate-y-[3px] translate-x-[3px] blur-sm">CUENCA</span>
-              <span className="absolute inset-0 text-gold/30 dark:text-gold/20 -translate-y-[6px] translate-x-[6px] blur-md">CUENCA</span>
-              <span className="absolute inset-0 text-gold/20 dark:text-gold/10 -translate-y-[9px] translate-x-[9px] blur-lg">CUENCA</span>
-              <span className="absolute inset-0 text-gold2/10 dark:text-gold2/5 -translate-y-[12px] translate-x-[12px] blur-xl">CUENCA</span>
-              
-              {/* Main Gradient Text with 3D Perspective - Light mode vibrant, dark mode subtle */}
-              <span className="relative z-10 text-transparent bg-clip-text bg-gradient-to-r from-amber-600 via-gold to-amber-500 dark:from-gold dark:via-amber-400 dark:to-gold2 inline-block transform-gpu" 
-                    style={{ 
-                      textShadow: '0 0 20px rgba(218, 165, 32, 0.2)',
-                      transform: 'perspective(500px) rotateX(2deg)'
-                    }}>
-                CUENCA
-              </span>
+            <span className="relative flex h-2 w-2 ml-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-60" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-400" />
             </span>
-          </div>
-        </h1>
+          </motion.div>
 
-        {/* Description with subtle 3D lift - Light mode optimized */}
-        <p className="text-gray-600 dark:text-grey text-sm sm:text-base md:text-lg max-w-full sm:max-w-xl md:max-w-2xl leading-relaxed mb-6 sm:mb-8 transform-gpu"
-           style={{ transform: 'translateZ(20px)' }}>
-          <span className="relative inline-block">
-            I build web app systems and clean UIs. Full-stack developer based in the Philippines,
-            crafting modern digital experiences web apps.
-            <span className="absolute inset-0 blur-md text-gray-400/30 dark:text-grey/20 -z-10 translate-y-[1px]">
-              I build web app systems and clean UIs. Full-stack developer based in the Philippines, 
-              crafting modern digital experiences web apps.
-            </span>
-          </span>
-        </p>
-
-        {/* Buttons with 3D hover effects - Light mode optimized */}
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-12 sm:mb-16">
-          <Button 
-            href="#projects" 
-            variant="ghost" 
-            className="w-full sm:w-auto text-center relative group border border-gray-300 dark:border-white/20 hover:border-gold dark:hover:border-gold transition-colors duration-300"
+          {/* Name: letters rise from behind a mask */}
+          <motion.h1
+            className="font-display leading-[0.85] tracking-tight mb-6 text-[clamp(60px,11vw,190px)]"
+            initial="hidden"
+            animate={ready ? 'show' : 'hidden'}
+            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.18, delayChildren: 0.15 } } }}
           >
-            <span className="relative z-10 text-gray-700 dark:text-white group-hover:text-gold dark:group-hover:text-gold transition-colors duration-300">
-              View Works
-            </span>
-            <span className="absolute inset-0 bg-gradient-to-r from-gold/0 via-gold/5 to-gold/0 dark:via-gold/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500 rounded-lg blur-xl"></span>
-          </Button>
-          
-          <Button 
-            href="cuencacv.pdf" 
-            variant="gold" 
-            className="w-full sm:w-auto text-center relative group overflow-hidden bg-gradient-to-r from-amber-500 to-gold dark:from-gold dark:to-gold2 shadow-lg shadow-gold/20 dark:shadow-gold/30"
-          >
-            <span className="relative z-10 text-white font-semibold">
-              Download CV
-            </span>
-            <span className="absolute inset-0 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-300 dark:from-gold dark:via-yellow-400 dark:to-gold2 opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-md"></span>
-            <span className="absolute inset-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 bg-white/20"></span>
-          </Button>
-        </div>
+            <Line text="JOAQUIN" />
+            <Line text="CUENCA" className="text-shine" />
+          </motion.h1>
 
-        {/* Stats with 3D card effect - Light mode optimized */}
-        <div className="overflow-x-auto transform-gpu" style={{ transform: 'translateZ(10px)' }}>
-          <StatsStrip />
-        </div>
-      </div>
+          {/* Rotating role line */}
+          <motion.div {...up(0.9)} className="flex flex-wrap items-center gap-x-3 text-lg sm:text-2xl md:text-3xl font-display tracking-wide mb-5 h-9 sm:h-11">
+            <span className="text-grey">I build</span>
+            <span className="relative inline-block overflow-hidden h-9 sm:h-11 min-w-[260px]">
+              <AnimatePresence mode="wait">
+                <motion.span
+                  key={roleIdx}
+                  className="absolute left-0 top-0 text-gold whitespace-nowrap"
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '-100%' }}
+                  transition={{ duration: 0.5, ease: EASE }}
+                >
+                  {roles[roleIdx]}
+                </motion.span>
+              </AnimatePresence>
+            </span>
+          </motion.div>
 
-      {/* Enhanced 3D Scroll Indicator - Light/Dark mode aware */}
-      <div className="hidden sm:block absolute bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 animate-bounce group cursor-pointer">
-        <div className="relative">
-          {/* Outer ring with glow */}
-          <div className="w-5 sm:w-6 h-8 sm:h-10 border-2 border-gold/40 dark:border-gold/30 rounded-full flex justify-center relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-t from-gold/10 to-transparent dark:from-gold/20 rounded-full"></div>
-            <div className="w-1 h-1.5 sm:h-2 bg-gradient-to-t from-amber-600 to-gold dark:from-gold dark:to-gold2 rounded-full mt-2 animate-pulse relative z-10"></div>
-          </div>
-          {/* 3D shadow */}
-          <div className="absolute inset-0 w-5 sm:w-6 h-8 sm:h-10 border-2 border-gold/20 dark:border-gold/20 rounded-full blur-md -z-10 translate-y-1"></div>
+          <motion.p {...up(1.0)} className="text-grey text-sm sm:text-base md:text-lg max-w-xl leading-relaxed mb-8">
+            Full-stack developer based in the Philippines, crafting modern web apps and systems that people actually use.
+          </motion.p>
+
+          <motion.div {...up(1.1)} className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-12 sm:mb-16">
+            <Magnetic>
+              <Button href="#projects" variant="ghost" className="w-full sm:w-auto">View Works ↓</Button>
+            </Magnetic>
+            <Magnetic>
+              <Button href="/cuencacv.pdf" variant="gold" className="w-full sm:w-auto">Download CV</Button>
+            </Magnetic>
+          </motion.div>
+
+          <motion.div {...up(1.25)}>
+            <StatsStrip />
+          </motion.div>
         </div>
-      </div>
+      </motion.div>
+
+      {/* Scroll hint */}
+      <motion.a
+        href="#about"
+        aria-label="Scroll to about"
+        initial={{ opacity: 0 }}
+        animate={ready ? { opacity: 1 } : {}}
+        transition={{ delay: 1.8 }}
+        className="hidden sm:flex absolute bottom-6 left-1/2 -translate-x-1/2 flex-col items-center gap-2 font-mono text-[9px] tracking-[0.3em] uppercase text-grey z-10"
+      >
+        Scroll
+        <span className="relative w-5 h-9 border-2 border-gold/40 rounded-full">
+          <span className="absolute top-2 left-1/2 w-1 h-2 bg-gold rounded-full animate-scroll-wheel" />
+        </span>
+      </motion.a>
     </section>
   )
 }

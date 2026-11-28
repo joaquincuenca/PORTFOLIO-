@@ -1,88 +1,52 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
+import { motion, useScroll, useSpring } from 'motion/react'
 
+const sections = [
+  { id: 'hero', label: 'Home' },
+  { id: 'about', label: 'About' },
+  { id: 'services', label: 'Services' },
+  { id: 'projects', label: 'Works' },
+  { id: 'contact', label: 'Contact' },
+]
+
+/** Smooth top progress bar + side dots showing the current section. */
 const ScrollIndicator = () => {
-    const [scrollPercentage, setScrollPercentage] = useState(0)
-    const [currentSection, setCurrentSection] = useState(1)
-    const [totalSections, setTotalSections] = useState(5)
+  const { scrollYProgress } = useScroll()
+  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 })
+  const [active, setActive] = useState('hero')
 
-    useEffect(() => {
-        const calculateScrollPercentage = () => {
-        const windowHeight = window.innerHeight
-        const documentHeight = document.documentElement.scrollHeight
-        const scrollTop = window.scrollY
-        
-        const maxScroll = documentHeight - windowHeight
-        const percentage = (scrollTop / maxScroll) * 100
-        setScrollPercentage(Math.min(100, Math.max(0, percentage)))
-        
-        const sections = ['hero', 'about', 'services', 'projects', 'contact']
-        let activeSection = 1
-        
-        for (let i = 0; i < sections.length; i++) {
-            const element = document.getElementById(sections[i])
-            if (element) {
-            const rect = element.getBoundingClientRect()
-            if (rect.top <= windowHeight / 2 && rect.bottom >= windowHeight / 2) {
-                activeSection = i + 1
-                break
-            }
-            }
-        }
-        
-        setCurrentSection(activeSection)
-        }
-        
-        window.addEventListener('scroll', calculateScrollPercentage)
-        window.addEventListener('resize', calculateScrollPercentage)
-        calculateScrollPercentage()
-        
-        return () => {
-        window.removeEventListener('scroll', calculateScrollPercentage)
-        window.removeEventListener('resize', calculateScrollPercentage)
-        }
-    }, [])
-
-    return (
-        <>
-        {/* Compact Scroll Indicator */}
-        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 flex flex-col items-center gap-2">
-            {/* Small Mouse with Percentage Inside */}
-            <div className="relative group">
-            {/* Mouse Shape */}
-            <div className="w-[42px] h-[68px] border-2 border-gold/50 rounded-full relative overflow-hidden bg-bg2/60 backdrop-blur-sm">
-                {/* Fill Progress */}
-                <div 
-                className="absolute bottom-0 left-0 right-0 bg-gold transition-all duration-200"
-                style={{ 
-                    height: `${scrollPercentage}%`,
-                    opacity: 0.6
-                }}
-                />
-                
-                {/* Percentage Number Inside */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-mono text-sm font-bold text-white">
-                    {Math.floor(scrollPercentage)}
-                </span>
-                <span className="font-mono text-[8px] text-white/60 -mt-0.5">%</span>
-                </div>
-                
-                {/* Scroll Wheel Dot */}
-                <div className="absolute top-2 left-1/2 transform -translate-x-1/2 w-1 h-1.5 bg-white/80 rounded-full animate-scroll-wheel" />
-            </div>
-            </div>
-
-        </div>
-        
-        {/* Thin Top Progress Bar */}
-        <div className="fixed top-0 left-0 right-0 h-[2px] bg-gold/20 z-50">
-            <div 
-            className="h-full bg-gold transition-all duration-200"
-            style={{ width: `${scrollPercentage}%` }}
-            />
-        </div>
-        </>
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
+      { rootMargin: '-45% 0px -50% 0px' }
     )
+    sections.forEach(({ id }) => {
+      const el = document.getElementById(id)
+      if (el) observer.observe(el)
+    })
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <>
+      <motion.div className="fixed top-0 left-0 right-0 h-[3px] bg-gold origin-left z-[120]" style={{ scaleX }} />
+
+      <div className="hidden xl:flex fixed right-3 top-1/2 -translate-y-1/2 z-50 flex-col gap-4">
+        {sections.map((s) => (
+          <a key={s.id} href={`#${s.id}`} aria-label={s.label} className="group relative flex items-center justify-end">
+            <span className="absolute right-6 font-mono text-[9px] tracking-[0.2em] uppercase text-grey opacity-0 group-hover:opacity-100 translate-x-2 group-hover:translate-x-0 transition-all duration-300 whitespace-nowrap">
+              {s.label}
+            </span>
+            <span
+              className={`block rounded-full transition-all duration-300 ${
+                active === s.id ? 'w-2.5 h-2.5 bg-gold' : 'w-1.5 h-1.5 bg-grey/60 group-hover:bg-gold'
+              }`}
+            />
+          </a>
+        ))}
+      </div>
+    </>
+  )
 }
 
 export default ScrollIndicator
