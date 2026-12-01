@@ -67,19 +67,18 @@ function App() {
           <ThemeToggle />
           <SoundToggle visible={!loading} />
           <ScrollIndicator />
-          <Cursor />
           <Navbar ready={!loading} />
           <main className="relative z-10">
             <Hero ready={!loading} />
             <MarqueeStrip />
             <About />
-            <SkillsPlayground />
             <Services />
             <Projects />
             <Contact />
           </main>
           <Footer />
         </div>
+          <Cursor />
       </MotionConfig>
     </ThemeProvider>
   )

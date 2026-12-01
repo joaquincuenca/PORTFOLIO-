@@ -37,13 +37,13 @@ const Cursor = () => {
   return (
     <>
       <motion.div
-        className="fixed top-0 left-0 w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full bg-gold pointer-events-none z-[9999] mix-blend-difference"
+        className="fixed top-0 left-0 w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full bg-gold pointer-events-none z-[10002] mix-blend-difference"
         style={{ x, y }}
         animate={{ scale: state.hover ? 0 : 1 }}
         transition={{ duration: 0.2 }}
       />
       <motion.div
-        className="fixed top-0 left-0 rounded-full pointer-events-none z-[9998] flex items-center justify-center border border-gold/60"
+        className="fixed top-0 left-0 rounded-full pointer-events-none z-[10001] flex items-center justify-center border border-gold/60"
         style={{ x: rx, y: ry, width: 40, height: 40, marginLeft: -20, marginTop: -20 }}
         animate={{
           scale: state.label ? 2.4 : state.hover ? 1.7 : 1,
